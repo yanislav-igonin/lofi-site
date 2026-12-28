@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ru" data-track="lofi-tram">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lo-Fi - музыка вяжется, пока вы работаете</title>
+<meta name="description" content="Приложение для строки меню macOS, которое само сочиняет бесконечный lo-fi, lounge и jazz hop. Не плейлист и не стриминг. Послушайте шесть записей.">
+<meta name="theme-color" content="#0f2e25">
+<meta property="og:title" content="Lo-Fi - музыка вяжется, пока вы работаете">
+<meta property="og:description" content="Бесконечный генератор lo-fi в строке меню macOS. Шесть записей можно послушать прямо на странице.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:url" content="https://lofi.h0b0.dev/">
+<meta property="og:image" content="https://lofi.h0b0.dev/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://lofi.h0b0.dev/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/commissioner-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="app.js">
+<link rel="modulepreload" href="fabric.js">
+<link rel="modulepreload" href="patterns.js">
+<link rel="modulepreload" href="votes.js">
+<style>
+@font-face { font-family: Dela; src: url(fonts/dela.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Commissioner; font-weight: 400; src: url(fonts/commissioner-400.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Commissioner; font-weight: 700; src: url(fonts/commissioner-700.woff2) format("woff2"); font-display: swap; }
+
+/* Every recording is a pair of yarns, and the whole page is dyed in them */
+:root, [data-track="lofi-tram"] { --yarn: #1e5c47; --thread: #f5b3c4; --extra: #e9c23c; --ink: #0f2e25; --cloth: #fdeff2; }
+[data-track="lofi-kettle"] { --yarn: #5a2148; --thread: #edb11f; --extra: #7cc4b4; --ink: #34112a; --cloth: #fff3cf; }
+[data-track="lounge-late-checkout"] { --yarn: #8a1538; --thread: #8fd3e8; --extra: #f3c25b; --ink: #45091c; --cloth: #e8f6fb; }
+[data-track="jazzhop-corner-club"] { --yarn: #1f3fb5; --thread: #f7dc7e; --extra: #f08a6c; --ink: #101f5c; --cloth: #fff8df; }
+[data-track="jazzhop-slow-ferry"] { --yarn: #08525d; --thread: #ffb294; --extra: #f4dc7a; --ink: #06333a; --cloth: #fff0ea; }
+[data-track="jazzhop-paper-lantern"] { --yarn: #b32620; --thread: #ffd98f; --extra: #7fc6d6; --ink: #550f0c; --cloth: #fff4df; }
+
+:root {
+  --bar: 48px; --pad: clamp(16px, 3.4vw, 56px);
+  --out: cubic-bezier(.23, 1, .32, 1);
+  --v: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10'%3E%3Cpath d='M0-3l6 10 6-10M0 7l6 10 6-10M0-3v20M12-3v20' fill='none' stroke='%23000' stroke-opacity='.24' stroke-width='1.5'/%3E%3C/svg%3E");
+  --tassel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='54'%3E%3Cpath d='M7 0h8l1 9-1 4c3 10 4 24 4 35l-3 5-2-6-2 7-2-7-3 6-2-5-2 2C3 36 4 23 7 13L6 9z'/%3E%3C/svg%3E");
+  color-scheme: light; scroll-padding-top: var(--bar);
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--ink); -webkit-text-size-adjust: 100%; scrollbar-color: var(--thread) var(--ink); }
+body { font: 400 17px/1.55 Commissioner, "Trebuchet MS", sans-serif; color: var(--ink); overflow-x: clip; }
+::selection { background: var(--yarn); color: var(--cloth); }
+h1, h2, h3 { font-family: Dela, "Arial Black", sans-serif; font-weight: 400; letter-spacing: -.02em; line-height: 1.04; text-wrap: balance; }
+h2 { font-size: clamp(32px, 4.6vw, 68px); }
+p { text-wrap: pretty; }
+a { color: inherit; text-underline-offset: .22em; text-decoration-thickness: 2px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--focus, var(--yarn)); outline-offset: 3px; }
+svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+[hidden] { display: none; }
+.solid { fill: currentColor; stroke: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: fixed; z-index: 9; left: 12px; top: -60px; background: var(--cloth); padding: 10px 16px; }
+.skip:focus { top: 6px; }
+.dyed { transition: background-color .5s, color .5s; }
+
+/* Menu bar: the app lives in one, so the page does too */
+.bar { --focus: var(--thread); position: sticky; top: 0; z-index: 5; height: var(--bar); padding: 0 var(--pad); display: flex; align-items: center; gap: 28px; background: var(--ink); color: var(--cloth); font-size: 15px; }
+.bar strong { font: 400 17px/1 Dela, sans-serif; }
+.bar a { text-decoration: none; min-height: 44px; display: grid; place-items: center; }
+.bar nav { display: none; gap: 24px; }
+.now { margin-left: auto; min-height: 44px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.now b { font-weight: 700; white-space: nowrap; }
+.now svg { width: 18px; height: 18px; color: var(--thread); }
+[data-toggle] .pause, .playing [data-toggle] .play { display: none; }
+.playing [data-toggle] .pause { display: block; }
+
+/* Sewn label */
+.label { position: relative; background: var(--cloth); color: var(--ink); padding: 26px 30px; border-radius: 3px; }
+.label::before, .label::after { content: ""; position: absolute; top: 9px; bottom: 9px; width: 3px; background: repeating-linear-gradient(var(--yarn) 0 9px, transparent 9px 15px); }
+.label::before { left: 9px; } .label::after { right: 9px; }
+
+/* First screen: open cloth above, one label below */
+.hero { position: relative; background: var(--yarn); overflow: clip; padding: 44px var(--pad) 28px; display: flex; flex-direction: column; }
+.hero canvas.wide-cloth, .hero canvas.needle, .care canvas { position: absolute; left: 50%; transform: translateX(-50%); }
+.wide-cloth { top: 14px; } .needle { top: 0; z-index: 1; }
+.word { height: clamp(120px, 18svh, 200px); flex: none; margin-bottom: 20px; }
+.hero .label { padding: 20px 24px 18px; }
+h1 { font-size: clamp(29px, 3.5vw, 50px); }
+.lead { margin-top: 10px; max-width: 34em; font-size: 16px; line-height: 1.45; }
+.player { margin-top: 14px; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: center; }
+.big { width: 72px; height: 72px; border-radius: 50%; background: var(--yarn); color: var(--thread); display: grid; place-items: center; box-shadow: inset 0 0 0 4px var(--yarn), inset 0 0 0 6px var(--thread); transition: transform .14s var(--out), background-color .5s, color .5s; }
+.big svg { width: 28px; height: 28px; }
+.big:active { transform: scale(.94); }
+.what { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; white-space: nowrap; }
+.what b { font: 400 17px/1.2 Dela, sans-serif; }
+.what span { font-variant-numeric: tabular-nums; font-size: 14px; }
+.status { margin-top: 8px; font-size: 15px; line-height: 1.4; min-height: 2.8em; }
+
+/* Six swatches in two rows on a phone, in one row on a desktop */
+.shades { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 10px; margin-top: 8px; }
+.shades h2 { font-size: 16px; line-height: 1.3; letter-spacing: 0; }
+.shades .g2 { grid-area: 1 / 1 / 2 / 3; } .shades .g1 { grid-area: 1 / 3; } .shades .g3 { grid-area: 3 / 1 / 4 / 4; margin-top: 4px; }
+.shade { grid-row: 2; display: block; text-align: left; font-size: 14px; line-height: 1.25; font-weight: 700; white-space: nowrap; }
+.shade:nth-of-type(n + 4) { grid-row: 4; }
+.shade canvas { display: block; width: 100%; height: 40px; border-radius: 3px; margin-bottom: 5px; transition: transform .2s var(--out); }
+.shade[aria-pressed=true] canvas { box-shadow: 0 0 0 2px var(--cloth), 0 0 0 4px var(--ink); }
+.key { font-size: 14px; line-height: 1.4; margin-top: 14px; }
+
+/* Ranges are knitted too */
+input[type=range] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 0; background: none; cursor: grab; touch-action: pan-y; --p: 0%; }
+input[type=range]:active { cursor: grabbing; }
+input::-webkit-slider-runnable-track { height: var(--th, 20px); border-radius: 4px; background: var(--v), linear-gradient(var(--fill), var(--fill)) 0 / var(--p) 100% no-repeat, var(--rest); }
+input::-moz-range-track { height: var(--th, 20px); border-radius: 4px; background: var(--v), linear-gradient(var(--fill), var(--fill)) 0 / var(--p) 100% no-repeat, var(--rest); }
+input::-webkit-slider-thumb { -webkit-appearance: none; width: var(--tw, 14px); height: calc(var(--th, 20px) + 12px); margin-top: -6px; border-radius: 5px; background: var(--knob); border: 0; box-shadow: 0 0 0 3px var(--ring); }
+input::-moz-range-thumb { width: var(--tw, 14px); height: calc(var(--th, 20px) + 12px); border-radius: 5px; background: var(--knob); border: 0; box-shadow: 0 0 0 3px var(--ring); }
+.seek { --fill: var(--yarn); --rest: color-mix(in srgb, var(--thread) 75%, var(--cloth)); --knob: var(--ink); --ring: var(--cloth); }
+
+/* Votes */
+section { padding: clamp(56px, 8vw, 116px) var(--pad); }
+.votes { background: var(--thread); overflow: clip; display: grid; gap: 0 clamp(32px, 6vw, 110px); }
+.votes .say p { margin-top: 22px; max-width: 36em; }
+.parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px clamp(18px, 3vw, 36px); }
+.parts h3 { font: 700 15px/1.2 Commissioner, sans-serif; letter-spacing: 0; }
+.parts ul { list-style: none; padding: 0; margin: 0; }
+.kind { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 3px 9px; align-items: center; margin-top: 10px; font-size: 15px; line-height: 1.2; }
+.kind canvas { grid-row: 1 / 3; display: block; width: 40px; height: 30px; border-radius: 3px; }
+.kind.on canvas { box-shadow: 0 0 0 2px var(--thread), 0 0 0 4px var(--ink); }
+.kind.on span { font-weight: 700; }
+.kind em { font-style: normal; font-variant-numeric: tabular-nums; }
+.kind i { grid-column: 2 / 4; height: 11px; border-radius: 3px; overflow: hidden; background: var(--cloth); }
+.kind i::before { content: ""; display: block; height: 100%; background: var(--v), var(--yarn); clip-path: inset(0 calc(100% - var(--s, 33%)) 0 0); transition: clip-path .45s var(--out); }
+@media (max-width: 359px) { .parts { column-gap: 14px; } .kind { grid-template-columns: 26px minmax(0, 1fr) auto; column-gap: 6px; font-size: 14px; } .kind canvas { width: 26px; } }
+.hint { margin: 28px 0 14px; max-width: 36em; }
+.hands { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 24px; }
+.hands button { min-height: 64px; display: grid; justify-items: center; align-content: center; gap: 3px; background: var(--yarn); color: var(--cloth); font-size: 15px; font-weight: 700; border-radius: 4px; transition: transform .14s var(--out), background-color .5s; }
+.hands button:active { transform: scale(.96); }
+.hands svg { width: 24px; height: 24px; color: var(--thread); }
+.told { margin-top: 14px; min-height: 3.1em; }
+.scarf { position: relative; height: 520px; margin-top: 16px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; overflow: clip; }
+.scarf .roll { position: relative; }
+.scarf canvas { display: block; }
+.fringe { position: absolute; left: 0; right: 0; top: 0; height: 54px; background: var(--yarn); -webkit-mask: var(--tassel) 0 0 / 22px 54px round no-repeat; mask: var(--tassel) 0 0 / 22px 54px round no-repeat; }
+.scarf ol { position: absolute; top: 0; right: 0; left: calc(var(--scarf-w) + 14px); list-style: none; padding: 0; font-size: 15px; line-height: 1.3; }
+.scarf li { display: grid; align-content: center; }
+.scarf li b { font: 400 17px/1.2 Dela, sans-serif; display: block; }
+
+/* Panel */
+.panel { background: var(--yarn); color: var(--cloth); --focus: var(--thread); display: grid; gap: 36px clamp(40px, 7vw, 120px); }
+.panel h2 { color: var(--thread); }
+.panel .say p { margin-top: 22px; max-width: 36em; }
+figure img { display: block; width: 100%; max-width: 320px; height: auto; border-radius: 14px; }
+figcaption { font-size: 15px; margin-top: 12px; max-width: 360px; }
+.probe { display: block; margin-top: 22px; clip-path: inset(0 0 5px round 3px); }
+.knobs { margin-top: 20px; display: grid; gap: 14px; --fill: var(--thread); --rest: var(--ink); --knob: var(--cloth); --ring: var(--yarn); --th: 40px; --tw: 16px; }
+.knobs label { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
+.knobs output { font-weight: 400; font-variant-numeric: tabular-nums; }
+.knobs input { height: 56px; }
+.wide { margin-top: 22px; min-height: 56px; padding: 0 24px; display: inline-flex; align-items: center; gap: 12px; background: var(--thread); color: var(--ink); font-weight: 700; border-radius: 4px; transition: transform .14s var(--out), background-color .5s; }
+.wide svg { width: 22px; height: 22px; }
+.wide:active { transform: scale(.97); }
+
+/* The ending: still on the needle */
+.care { position: relative; overflow: clip; background: var(--yarn); padding-top: 150px; padding-bottom: 90px; }
+.care .label { max-width: 660px; padding: 30px 38px 34px; }
+.care .label p { margin-top: 16px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .shade:hover canvas { transform: translateY(-3px); }
+  .big:hover { transform: scale(1.04); } .big:active { transform: scale(.96); }
+  .bar a:hover { color: var(--thread); }
+}
+@media (max-width: 379px) {
+  .shade { white-space: normal; align-self: start; }
+}
+@media (min-width: 720px) {
+  .bar nav { display: flex; }
+}
+@media (min-width: 1000px) {
+  .hero { min-height: calc(100svh - var(--bar)); padding: 46px var(--pad) 36px; }
+  .word { flex: 1 1 200px; height: auto; margin-bottom: 30px; }
+  .hero .label { padding: 28px 40px 24px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 clamp(32px, 4vw, 72px); }
+  .lead { font-size: 17px; line-height: 1.55; margin-top: 16px; }
+  .player { margin-top: 0; }
+  .what b { font-size: 21px; } .what span { font-size: 15px; }
+  .status { min-height: 1.4em; }
+  .shades { gap: 8px 12px; margin-top: 12px; }
+  .shade canvas { height: 46px; }
+  .votes { grid-template-columns: minmax(0, 620px) auto; grid-template-rows: auto auto 1fr; justify-content: space-between; padding-bottom: 0; }
+  .votes .learned { padding-bottom: clamp(56px, 8vw, 116px); }
+  .scarf { grid-area: 1 / 2 / 4; height: auto; margin: calc(-1 * clamp(56px, 8vw, 116px)) 0 0; width: calc(var(--scarf-w) + 142px); }
+  .panel { grid-template-columns: 320px minmax(0, 860px); align-items: center; justify-content: space-between; }
+  .panel figure { order: -1; }
+  .knobs { grid-template-columns: 1fr 1fr; gap: 16px 28px; }
+  .care { padding-top: 190px; padding-bottom: 120px; }
+}
+@media (min-width: 1320px) {
+  .shades { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .shades .g3 { grid-area: 1 / 4 / 2 / 7; margin: 0; }
+  .shade:nth-of-type(n + 4) { grid-row: 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: .01ms !important; }
+}
+</style>
+</head>
+<body>
+<svg hidden>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6 3.5v17a1 1 0 0 0 1.5.9l14-8.5a1 1 0 0 0 0-1.8l-14-8.5A1 1 0 0 0 6 3.5Z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><rect x="4" y="3" width="6" height="18" rx="1.5"/><rect x="14" y="3" width="6" height="18" rx="1.5"/></symbol>
+  <symbol id="thumb" viewBox="0 0 24 24"><path d="M7 10v12M15 5.9 14 10h5.8a2 2 0 0 1 2 2.6l-2.4 8a2 2 0 0 1-1.9 1.4H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9Z"/></symbol>
+  <symbol id="next" viewBox="0 0 24 24"><path d="M5 4v16l11-8L5 4ZM19 4v16"/></symbol>
+</svg>
+<a class="skip" href="#listen">К записям</a>
+
+<header class="bar dyed">
+  <strong>Lo-Fi</strong>
+  <nav aria-label="Разделы"><a href="#votes">Как учится</a><a href="#panel">Панель</a><a href="#care">Когда скачать</a></nav>
+  <button class="now" data-toggle aria-label="Включить Tram"><svg class="solid play"><use href="#play"/></svg><svg class="solid pause"><use href="#pause"/></svg><b data-title>Tram</b></button>
+</header>
+
+<main>
+<div class="hero dyed" id="listen">
+  <canvas class="wide-cloth" id="cloth" aria-hidden="true"></canvas><canvas class="needle" id="needle" aria-hidden="true"></canvas>
+  <div class="word"></div>
+  <div class="label">
+    <div>
+      <h1>Музыка вяжется, пока вы работаете</h1>
+      <p class="lead">Lo-Fi живёт в строке меню macOS и сочиняет без остановки: аккорды, мелодию, инструменты, барабаны. Не плейлист и не стриминг, работает без интернета.</p>
+    </div>
+    <div>
+      <div class="player">
+        <button class="big" data-toggle aria-label="Включить Tram"><svg class="solid play"><use href="#play"/></svg><svg class="solid pause"><use href="#pause"/></svg></button>
+        <div>
+          <div class="what"><b data-title>Tram</b><span id="time">0:00 / 1:00</span></div>
+          <input class="seek" id="seek" type="range" min="0" max="60" step="0.1" value="0" aria-label="Место в записи">
+        </div>
+      </div>
+      <p class="status" id="status" role="status">Lo-Fi: чаще всего это новая мелодия, написанная на месте.</p>
+      <div class="shades">
+        <h2 class="g2">Lo-Fi</h2>
+        <button class="shade" data-play="lofi-tram" aria-pressed="true"><canvas></canvas>Tram</button>
+        <button class="shade" data-play="lofi-kettle" aria-pressed="false"><canvas></canvas>Kettle</button>
+        <h2 class="g1">Lounge</h2>
+        <button class="shade" data-play="lounge-late-checkout" aria-pressed="false"><canvas></canvas>Late Checkout</button>
+        <h2 class="g3">Jazz Hop</h2>
+        <button class="shade" data-play="jazzhop-corner-club" aria-pressed="false"><canvas></canvas>Corner Club</button>
+        <button class="shade" data-play="jazzhop-slow-ferry" aria-pressed="false"><canvas></canvas>Slow Ferry</button>
+        <button class="shade" data-play="jazzhop-paper-lantern" aria-pressed="false"><canvas></canvas>Paper Lantern</button>
+      </div>
+      <p class="key">Записи сделаны приложением или из его материала. Узор связан из их звука: зигзаг - мелодия, точки - аккорды и барабаны.</p>
+    </div>
+  </div>
+</div>
+
+<section class="votes dyed" id="votes">
+  <div class="say">
+    <h2>Скажите «нравится», и&nbsp;узор вернётся</h2>
+    <p>Плейлист идёт по кругу, а здесь каждый следующий трек собирается заново. Оценка меняет, из чего. Попробуйте: одна полоса шарфа - один трек. Это упрощённая схема, без звука.</p>
+  </div>
+  <div class="trial">
+    <div class="hands">
+      <button data-vote="no"><svg style="transform:scaleY(-1)"><use href="#thumb"/></svg>Не то</button>
+      <button data-vote="skip"><svg><use href="#next"/></svg>Дальше</button>
+      <button data-vote="yes"><svg><use href="#thumb"/></svg>Нравится</button>
+    </div>
+    <p class="told" id="told" role="status"></p>
+  </div>
+  <div class="scarf"><div class="roll"><canvas id="scarf" aria-hidden="true"></canvas><div class="fringe dyed"></div></div><ol id="log" aria-label="Связанные треки, новые сверху"></ol></div>
+  <div class="learned">
+    <p class="hint">Приложение помнит состав каждого трека. Чем длиннее нить рядом с узором, тем чаще эта часть попадёт в следующий. Обведено то, из чего связан последний. Пары частей оно запоминает тоже, а примерно каждый шестой трек - нарочно эксперимент.</p>
+    <div class="parts" id="parts"></div>
+  </div>
+</section>
+
+<section class="panel dyed" id="panel">
+  <div>
+    <div class="say">
+      <h2>Потяните за&nbsp;звук</h2>
+      <p>В панели пять ползунков: громкость, темп в&nbsp;BPM, барабаны, яркость и шум винила. Четыре можно покрутить здесь, на готовой записи: похоже на приложение, но не оно само. Барабаны из записи уже не вынуть.</p>
+    </div>
+    <button class="wide" data-toggle><svg class="solid play"><use href="#play"/></svg><svg class="solid pause"><use href="#pause"/></svg><span data-title>Tram</span></button>
+    <canvas class="probe" id="probe" aria-hidden="true"></canvas>
+    <div class="knobs" id="knobs">
+      <div><label for="volume">Громкость <output></output></label><input id="volume" type="range" min="0" max="100" value="100"></div>
+      <div><label for="tempo">Темп <output></output></label><input id="tempo" type="range" min="70" max="130" value="100"></div>
+      <div><label for="bright">Яркость <output></output></label><input id="bright" type="range" min="0" max="100" value="100"></div>
+      <div><label for="vinyl">Шум винила <output></output></label><input id="vinyl" type="range" min="0" max="100" value="0"></div>
+    </div>
+  </div>
+  <figure>
+    <picture><source srcset="panel.avif" type="image/avif"><img src="panel.webp" width="720" height="1044" loading="lazy" alt="Панель приложения: жанр Jazz Hop, играет Slow Ferry, кнопки оценки, паузы и следующего трека, ползунки громкости, темпа, барабанов, яркости и винила"></picture>
+    <figcaption>Настоящая панель из строки меню.</figcaption>
+  </figure>
+</section>
+
+<section class="care dyed" id="care">
+  <canvas class="wide-cloth" id="cloth2" aria-hidden="true"></canvas><canvas class="needle" id="needle2" aria-hidden="true"></canvas>
+  <div class="label">
+    <h2>Ещё на&nbsp;спицах</h2>
+    <p>Скачать Lo-Fi пока нельзя: даты выхода нет, цены тоже. Это личный проект Яна, нативное приложение на Swift.</p>
+    <p><a href="#listen">Послушать ещё раз</a></p>
+  </div>
+</section>
+</main>
+<noscript><p style="padding:20px;background:#fff;color:#000">Без JavaScript плеер не работает, но записи можно открыть напрямую: <a href="audio/lofi-tram.mp3">Tram</a>, <a href="audio/lofi-kettle.mp3">Kettle</a>, <a href="audio/lounge-late-checkout.mp3">Late Checkout</a>, <a href="audio/jazzhop-corner-club.mp3">Corner Club</a>, <a href="audio/jazzhop-slow-ferry.mp3">Slow Ferry</a>, <a href="audio/jazzhop-paper-lantern.mp3">Paper Lantern</a>.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
